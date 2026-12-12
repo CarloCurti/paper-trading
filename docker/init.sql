@@ -1,0 +1,4 @@
+CREATE DATABASE users_db;
+CREATE DATABASE market_db;
+CREATE DATABASE portfolio_db;
+CREATE DATABASE orders_db;

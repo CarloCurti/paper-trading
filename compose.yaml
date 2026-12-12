@@ -1,0 +1,172 @@
+# Paper Trading Platform - Docker Compose
+name: paper-trading
+
+services:
+  users:
+    build:
+      context: .
+      dockerfile: users/Dockerfile
+    image: users:1.0
+    ports:
+      - "8001:8001"
+    environment:
+      DATABASE_URL: postgresql+psycopg://paper:${POSTGRES_PASSWORD}@db-users:5432/users
+      PORTFOLIO_SERVICE_URL: http://portfolio:8004
+      PORTFOLIO_TIMEOUT: "5"
+    networks:
+      - default
+      - users-db
+    depends_on:
+      db-users:
+        condition: service_healthy
+    restart: on-failure
+
+  market-data:
+    build:
+      context: .
+      dockerfile: market-data/Dockerfile
+    image: market-data:1.0
+    ports:
+      - "8002:8002"
+    environment:
+      DATABASE_URL: postgresql+psycopg://paper:${POSTGRES_PASSWORD}@db-market-data:5432/market_data
+      USERS_SERVICE_URL: http://users:8001
+      USER_LOOKUP_TIMEOUT: "5"
+    networks:
+      - default
+      - market-data-db
+    depends_on:
+      db-market-data:
+        condition: service_healthy
+    restart: on-failure
+
+  portfolio:
+    build:
+      context: .
+      dockerfile: portfolio/Dockerfile
+    image: portfolio:1.0
+    ports:
+      - "8004:8004"
+      - "50051:50051"  
+    environment:
+      DATABASE_URL: postgresql+psycopg://paper:${POSTGRES_PASSWORD}@db-portfolio:5432/portfolio
+      GRPC_PORT: "50051"
+      INITIAL_CASH: "10000.0"
+    networks:
+      - default
+      - portfolio-db
+    depends_on:
+      db-portfolio:
+        condition: service_healthy
+    restart: on-failure
+
+  orders:
+    build:
+      context: .
+      dockerfile: orders/Dockerfile
+    image: orders:1.0
+    ports:
+      - "8003:8003"
+    environment:
+      DATABASE_URL: postgresql+psycopg://paper:${POSTGRES_PASSWORD}@db-orders:5432/orders
+      USERS_SERVICE_URL: http://users:8001
+      PORTFOLIO_SERVICE_URL: http://portfolio:8004
+      USER_LOOKUP_TIMEOUT: "5"
+      MARKET_DATA_URL: http://market-data:8002
+      PORTFOLIO_GRPC_URL: portfolio:50051
+      MARKET_DATA_TIMEOUT: "5"
+      MARKET_DATA_ATTEMPTS: "3"
+      PORTFOLIO_TIMEOUT: "5"
+      PORTFOLIO_ATTEMPTS: "3"
+      PAUSE: "0.5"
+    networks:
+      - default
+      - orders-db
+    depends_on:
+      db-orders:
+        condition: service_healthy
+      market-data:
+        condition: service_started
+      portfolio:
+        condition: service_started
+    restart: on-failure
+
+  db-users:
+    image: postgres:17
+    environment:
+      POSTGRES_USER: paper
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set it in .env}
+      POSTGRES_DB: users
+    volumes:
+      - users-data:/var/lib/postgresql/data
+    networks:
+      - users-db
+    healthcheck:
+      test: ["CMD", "pg_isready", "-h", "127.0.0.1", "-U", "paper", "-d", "postgres"]
+      interval: 5s
+      timeout: 3s
+      retries: 5
+      start_period: 10s
+
+  db-market-data:
+    image: postgres:17
+    environment:
+      POSTGRES_USER: paper
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set it in .env}
+      POSTGRES_DB: market_data
+    volumes:
+      - market-data-data:/var/lib/postgresql/data
+    networks:
+      - market-data-db
+    healthcheck:
+      test: ["CMD", "pg_isready", "-h", "127.0.0.1", "-U", "paper", "-d", "postgres"]
+      interval: 5s
+      timeout: 3s
+      retries: 5
+      start_period: 10s
+
+  db-portfolio:
+    image: postgres:17
+    environment:
+      POSTGRES_USER: paper
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set it in .env}
+      POSTGRES_DB: portfolio
+    volumes:
+      - portfolio-data:/var/lib/postgresql/data
+    networks:
+      - portfolio-db
+    healthcheck:
+      test: ["CMD", "pg_isready", "-h", "127.0.0.1", "-U", "paper", "-d", "postgres"]
+      interval: 5s
+      timeout: 3s
+      retries: 5
+      start_period: 10s
+
+  db-orders:
+    image: postgres:17
+    environment:
+      POSTGRES_USER: paper
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set it in .env}
+      POSTGRES_DB: orders
+    volumes:
+      - orders-data:/var/lib/postgresql/data
+    networks:
+      - orders-db
+    healthcheck:
+      test: ["CMD", "pg_isready", "-h", "127.0.0.1", "-U", "paper", "-d", "postgres"]
+      interval: 5s
+      timeout: 3s
+      retries: 5
+      start_period: 10s
+
+networks:
+  users-db:
+  market-data-db:
+  portfolio-db:
+  orders-db:
+
+volumes:
+  users-data:
+  market-data-data:
+  portfolio-data:
+  orders-data:

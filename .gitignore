@@ -1,0 +1,28 @@
+# File Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+dist/
+build/
+
+# Ambienti virtuali Python
+venv/
+.venv/
+env/
+
+# File IDE
+.vscode/
+.idea/
+
+# Sistema operativo
+.DS_Store
+Thumbs.db
+
+# Variabili d'ambiente sensibili
+.env
+
+# File temporanei e log
+*.log
+
+# File temporanei
+*.tmp

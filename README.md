@@ -8,7 +8,7 @@ utilizzando dati di mercato reali.
 La piattaforma è composta da 4 microservizi:
 
 1. **users** (porta 8001) - Registrazione e gestione degli utenti.
-2. **market-data** (porta 8002) - Gestione della lista dei titoli monitorati e raccolta dei prezzi da Yahoo Finance.
+2. **market-data** (porta 8002) - Gestione della lista dei titoli monitorati e raccolta dei dati da Yahoo Finance.
 3. **orders** (porta 8003) - Gestione ed elaborazione degli ordini tramite HTTP e gRPC.
 4. **portfolio** (porta 8004 HTTP, 50051 gRPC) - Gestione dei portafogli tramite interfaccia gRPC.
 
@@ -18,7 +18,7 @@ Ogni servizio dispone di un proprio database PostgreSQL.
 
 - **orders → market-data**: comunicazione HTTP REST (con meccanismo di ripetizione delle richieste in caso di errore).
 - **orders → portfolio**: comunicazione gRPC (per l'applicazione degli ordini con garanzia di idempotenza).
-- **market-data**: attività in background che raccoglie periodicamente i prezzi da Yahoo Finance tramite la libreria `yfinance`.
+- **market-data**: attività in background che raccoglie periodicamente i dati da Yahoo Finance tramite la libreria `yfinance`.
 
 ## Proprietà garantite
 
@@ -47,7 +47,7 @@ l'idempotenza degli ordini, la gestione della concorrenza e la coerenza dei dati
 1. Clonare il repository:
 
 ```bash
-git clone <repository-url>
+git clone https://github.com/CarloCurti/paper-trading
 cd paper-trading
 ```
 
@@ -109,8 +109,8 @@ curl -H "user_email: samuele@gmail.com" http://localhost:8002/watchlist
 # Recupero dell'ultimo prezzo disponibile
 curl http://localhost:8002/prices/AAPL/latest
 
-# Recupero delle statistiche (media degli ultimi 30 giorni)
-curl http://localhost:8002/prices/AAPL/stats?days=30
+# Recupero dello storico OHLCV (ultimi 30 giorni, per un titolo nella watchlist dell'utente)
+curl -H "user-email: samuele@gmail.com" http://localhost:8002/prices/AAPL/ohlcv
 ```
 
 #### Servizio Orders (porta 8003)
@@ -171,7 +171,7 @@ Ogni servizio espone un'interfaccia Swagger UI all'indirizzo `/docs`, che permet
 
 ### Raccolta dei prezzi
 
-- Un'attività asincrona in background viene eseguita ogni ora, con intervallo configurabile.
+- Un'attività asincrona in background viene eseguita ogni 30 secondi, con intervallo configurabile.
 - Vengono recuperati gli ultimi 30 giorni di dati storici per tutti i simboli presenti nelle liste dei titoli monitorati.
 - Vengono inseriti soltanto i record dei prezzi non ancora presenti nel database, evitando duplicazioni.
 
@@ -194,14 +194,23 @@ docker compose down -v
 ## Variabili d'ambiente
 
 | Variabile | Valore predefinito | Descrizione |
-|---|---|---|
-| `POSTGRES_PASSWORD` | Obbligatoria | Password di PostgreSQL. |
-| `DATABASE_URL` | Automatica | Stringa di connessione al database. |
-| `GRPC_PORT` | 50051 | Porta del servizio gRPC di Portfolio. |
-| `INITIAL_CASH` | 10000.0 | Capitale iniziale assegnato ai nuovi portafogli. |
-| `FETCH_INTERVAL_SECONDS` | 3600 | Intervallo, in secondi, tra le raccolte dei prezzi. |
-| `MARKET_DATA_URL` | http://market-data:8002 | Indirizzo del servizio Market Data. |
-| `PORTFOLIO_GRPC_URL` | portfolio:50051 | Indirizzo del servizio gRPC Portfolio. |
+| :--- | :--- | :--- |
+| `POSTGRES_PASSWORD` | *Obbligatoria* | Password di PostgreSQL (da impostare in `.env`). |
+| `DATABASE_URL` | postgresql+psycopg://paper:${POSTGRES_PASSWORD}@<db-host>:5432/<nome-db> | Stringa di connessione al database PostgreSQL del servizio. |
+| `GRPC_PORT` | `50051` | Porta su cui ascolta il server gRPC di `portfolio`. |
+| `INITIAL_CASH` | `10000.0` | Capitale iniziale assegnato ai nuovi portafogli. |
+| `FETCH_INTERVAL_SECONDS` | `30` | Intervallo, in secondi, tra le raccolte periodiche dei prezzi. |
+| `USERS_SERVICE_URL` | `http://localhost:8001` | Indirizzo base del servizio `users`. |
+| `USER_LOOKUP_TIMEOUT` | `5` | Timeout (in secondi) per la verifica dell'utente sul servizio `users`. |
+| `MARKET_DATA_URL` | `http://localhost:8002` | Indirizzo base del servizio `market-data`. |
+| `MARKET_DATA_TIMEOUT` | `5` | Timeout (in secondi) per le chiamate HTTP verso `market-data`. |
+| `MARKET_DATA_ATTEMPTS` | `3` | Numero massimo di tentativi di chiamata a `market-data`. |
+| `PORTFOLIO_SERVICE_URL` | `http://localhost:8004` | Indirizzo base HTTP del servizio `portfolio`. |
+| `PORTFOLIO_GRPC_URL` | `localhost:50051` | Indirizzo del server gRPC di `portfolio`. |
+| `PORTFOLIO_TIMEOUT` | `5` | Timeout (in secondi) per le chiamate gRPC verso `portfolio`. |
+| `PORTFOLIO_ATTEMPTS` | `3` | Numero massimo di tentativi di chiamata gRPC a `portfolio`. |
+| `PAUSE` | `0.5` | Pausa base (in secondi) tra i tentativi di retry in `orders`. |
+| `REPLY_DELAY` | `0` |	Ritardo artificiale (in secondi) applicato prima di restituire la risposta. |
 
 ## Layout
 
@@ -271,5 +280,5 @@ paper-trading/
 
 ## TL;DR
 
-File README.md sviluppato prendendo spunto dai file README.md degli esempi visti in aula del professore gollo e 
+File README.md sviluppato prendendo spunto dai file README.md degli esempi visti in aula del professore Gollo e 
 caricati al seguente repository: https://github.com/maczg/dsdb-examples-unict/tree/main

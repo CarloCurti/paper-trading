@@ -32,7 +32,8 @@ Una relazione dettagliata del progetto, è disponibile nella cartella `relazione
 
 - (./relazione/relazione.pdf)
 
-La relazione descrive...
+La relazione descrive le scelte progettuali e implementative adottate, le modalità di comunicazione tra i servizi e i meccanismi utilizzati per garantire 
+l'idempotenza degli ordini, la gestione della concorrenza e la coerenza dei dati.
 
 ## Avvio rapido
 
@@ -204,6 +205,7 @@ docker compose down -v
 
 ## Layout
 
+```text
 paper-trading/
 ├── .env
 ├── .gitignore
@@ -216,7 +218,7 @@ paper-trading/
 │   ├── portfolio.proto
 │   ├── portfolio_pb2.py
 │   └── portfolio_pb2_grpc.py
-└── relazione/
+├── relazione/
 │   └── relazione.pdf
 ├── users/
 │   ├── .dockerignore
@@ -265,3 +267,4 @@ paper-trading/
         ├── models.py
         ├── schemas.py
         └── server.py
+```

@@ -196,7 +196,7 @@ docker compose down -v
 | Variabile | Valore predefinito | Descrizione |
 | :--- | :--- | :--- |
 | `POSTGRES_PASSWORD` | *Obbligatoria* | Password di PostgreSQL (da impostare in `.env`). |
-| `DATABASE_URL` | postgresql+psycopg://paper:${POSTGRES_PASSWORD}@<db-host>:5432/<nome-db> | Stringa di connessione al database PostgreSQL del servizio. |
+| `DATABASE_URL` | postgresql+psycopg://paper:${POSTGRES_PASSWORD}@db-host:5432/nome-db | Stringa di connessione al database PostgreSQL del servizio. |
 | `GRPC_PORT` | `50051` | Porta su cui ascolta il server gRPC di `portfolio`. |
 | `INITIAL_CASH` | `10000.0` | Capitale iniziale assegnato ai nuovi portafogli. |
 | `FETCH_INTERVAL_SECONDS` | `30` | Intervallo, in secondi, tra le raccolte periodiche dei prezzi. |

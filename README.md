@@ -268,3 +268,8 @@ paper-trading/
         ├── schemas.py
         └── server.py
 ```
+
+## TL;DR
+
+File README.md sviluppato prendendo spunto dai file README.md degli esempi visti in aula del professore gollo e 
+caricati al seguente repository: https://github.com/maczg/dsdb-examples-unict/tree/main

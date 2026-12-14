@@ -9,7 +9,7 @@ from sqlalchemy.orm import Session
 
 from app.db import Base, engine, get_session
 from app.models import Watchlist, Price
-from app.schemas import WatchlistIn, WatchlistOut, QuoteOut, StatsOut
+from app.schemas import WatchlistIn, WatchlistOut, QuoteOut, PriceOut
 from app.collector import collect_prices
 from app.config import USERS_SERVICE_URL, USER_LOOKUP_TIMEOUT
 import httpx
@@ -70,28 +70,47 @@ def get_latest_price(symbol: str, session: Session = Depends(get_session)):
         raise HTTPException(status_code=404, detail="Nessun dato sui prezzi disponibile per il simbolo")
     return QuoteOut(symbol=price.symbol, date=price.date, price=price.close)
 
-from datetime import date, timedelta
-
-@app.get("/prices/{symbol}/stats", response_model=StatsOut)
-def get_stats(symbol: str, days: int = 30, session: Session = Depends(get_session)):
-    cutoff_date = date.today() - timedelta(days=days)
-    avg = session.scalar(
-        select(func.avg(Price.close))
-        .where(Price.symbol == symbol)
-        .where(Price.date >= cutoff_date)
+@app.get("/prices/{symbol}/ohlcv", response_model=List[PriceOut])
+def get_ohlcv(symbol: str, user_email: str = Header(...), session: Session = Depends(get_session)):
+    """Restituisce lo storico OHLCV (open, high, low, close, volume) degli ultimi 30 giorni del simbolo.
+    Il simbolo deve essere presente nella watchlist dell'utente indicato nell'header user_email."""
+    ensure_user_exists(user_email)
+    in_watchlist = session.scalar(
+        select(Watchlist).where(Watchlist.user_email == user_email, Watchlist.symbol == symbol)
     )
-    if avg is None:
-        raise HTTPException(status_code=404, detail="Nessun dato disponibile per le statistiche")
-    return StatsOut(symbol=symbol, average_close=float(avg), days=days)
+    if in_watchlist is None:
+        raise HTTPException(status_code=404, detail="Simbolo non presente nella watchlist dell'utente")
+
+    history = session.scalars(
+        select(Price)
+        .where(Price.symbol == symbol)
+        .order_by(Price.date.desc())
+        .limit(30)
+    ).all()
+
+    if not history:
+        raise HTTPException(status_code=404, detail="Nessun dato OHLCV disponibile per il simbolo")
+
+    return [
+        PriceOut(
+            symbol=price.symbol,
+            date=price.date,
+            open=price.open,
+            high=price.high,
+            low=price.low,
+            close=price.close,
+            volume=price.volume
+        ) for price in history
+    ]
 
 @app.get("/watchlist/all", response_model=List[WatchlistOut])
 def list_all_watchlist(session: Session = Depends(get_session)):
-    """	Elenca tutte le voci delle liste dei titoli monitorati di tutti gli utenti."""
+    """\tElenca tutte le voci delle liste dei titoli monitorati di tutti gli utenti."""
     return session.scalars(select(Watchlist)).all()
 
 @app.get("/prices/latest", response_model=List[QuoteOut])
 def list_latest_prices(session: Session = Depends(get_session)):
-    """	Elenca l'ultimo prezzo disponibile per ogni simbolo."""
+    """\tElenca l'ultimo prezzo disponibile per ogni simbolo."""
     subq = select(Price.symbol, func.max(Price.date).label('max_date')).group_by(Price.symbol).subquery()
     prices = session.execute(
         select(Price.symbol, Price.date, Price.close)

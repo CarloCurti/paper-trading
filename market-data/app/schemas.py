@@ -21,8 +21,3 @@ class QuoteOut(BaseModel):
     symbol: str
     date: date
     price: float
-
-class StatsOut(BaseModel):
-    symbol: str
-    average_close: float
-    days: int

@@ -40,7 +40,7 @@ async def collect_prices():
                             )
                             session.add(price)
                     session.commit()
-                    logger.info(f"Prezzi di {symbol} salvati nel database")
+                    logger.info(f"Dati di {symbol} salvati nel database")
         except Exception as e:
             logger.error(f"Errore durante la raccolta dei prezzi: {e}")
             import traceback
